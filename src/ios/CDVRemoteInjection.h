@@ -6,6 +6,7 @@
 
 @interface CDVRemoteInjectionPlugin : CDVPlugin
 @property (readonly) NSArray *injectFirstFiles;
+@property (readonly) NSArray<NSString *> *allowedHosts;
 /*
 From CRIPageLoadPromptInterval preference.  Wait period in seconds before prompting the
 end user about a slow request.  Default is 10 which feels safe.  Off by default

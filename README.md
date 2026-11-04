@@ -24,6 +24,35 @@ cordova plugin add cordova-plugin-remote-injection
 ## Configuration
 Configuration is done via preferences in your config.xml.
 
+> **TTN fork (1.0.0).** Compared with upstream 0.5.x this fork (1) injects the bridge **only** into
+> https pages whose host is listed in `CRIAllowedHosts` (or a subdomain of one), comparing the parsed
+> host and never the whole URL string; (2) injects as soon as `<head>` exists instead of waiting for
+> the full page load, re-checking the host on every attempt; (3) adds no logging of its own. Without
+> `CRIAllowedHosts` nothing is injected anywhere.
+
+### CRIAllowedHosts (required)
+
+Comma-separated hosts whose pages may receive the Cordova bridge. Subdomains are included, the
+scheme must be `https`.
+
+```xml
+<preference name="CRIAllowedHosts" value="tickets.ua" />
+<preference name="CRIAllowedHosts" value="kissandfly.com,kissandfly.de,kissandfly.it" />
+```
+
+Pages your WebView may only *navigate* to (OAuth providers, captchas, payment widgets listed in
+`<allow-navigation>`) must **not** be listed here: they would get the full native API.
+
+Early injection: the bridge is injected from `onPageStarted` (Android) / `didCommitNavigation`
+(iOS) by polling every 200 ms (up to ~30 s) until `document.head` exists; the original
+`onPageFinished` / `didFinishNavigation` injection stays as a fallback, and a flag plus a
+`!window.cordova` probe prevent injecting twice.
+
+Note: on Android, cordova-android also hands the bridge secret to every `<allow-navigation>`
+origin (`CordovaPlugin.shouldAllowBridgeAccess` defaults to `shouldAllowNavigation`). This plugin
+cannot change that reliably (the core AllowList plugin answers first); patch
+`PluginManager.shouldAllowBridgeAccess` in the app if third-party hosts are navigable.
+
 ### CRIInjectFirstFiles
 ```xml
 <preference name="CRIInjectFirstFiles" value="www/js/init.js" />

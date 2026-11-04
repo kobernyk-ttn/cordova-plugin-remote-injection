@@ -22,12 +22,11 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Timer;
 import java.util.TimerTask;
-import java.util.regex.Pattern;
 
 public class RemoteInjectionPlugin extends CordovaPlugin {
     private static String TAG = "RemoteInjectionPlugin";
-    private static Pattern REMOTE_URL_REGEX = Pattern.compile("^(file|http)(s)?://.*");
 
+    private String[] allowedHosts = new String[0];
 
     // List of files to inject before injecting Cordova.
     private final ArrayList<String> preInjectionFileNames = new ArrayList<String>();
@@ -41,6 +40,8 @@ public class RemoteInjectionPlugin extends CordovaPlugin {
             preInjectionFileNames.add(path.trim());
         }
         promptInterval = webView.getPreferences().getInteger("CRIPageLoadPromptInterval", 10);
+
+        allowedHosts = parseHosts(webView.getPreferences().getString("CRIAllowedHosts", ""));
 
         final Activity activity = super.cordova.getActivity();
         final CordovaWebViewEngine engine = super.webView.getEngine();
@@ -83,7 +84,10 @@ public class RemoteInjectionPlugin extends CordovaPlugin {
             if (data instanceof String) {
                 String url = (String) data;
                 if (isRemote(url)) {
-                    injectCordova();
+                    if (!cordovaInjected) {
+                        cordovaInjected = true;
+                        injectCordova();
+                    }
                     lifecycle.requestStopped();
                 }
             } else {
@@ -95,6 +99,8 @@ public class RemoteInjectionPlugin extends CordovaPlugin {
 
                 if (isRemote(url)) {
                     lifecycle.requestStarted(url);
+                    cordovaInjected = false;
+                    scheduleEarlyInjection();
                 }
             } else {
                 onMessageTypeFailure(id, data);
@@ -104,12 +110,83 @@ public class RemoteInjectionPlugin extends CordovaPlugin {
         return null;
     }
 
-    /**
-     * @param url
-     * @return true if the URL over HTTP or HTTPS
-     */
     private boolean isRemote(String url) {
-        return REMOTE_URL_REGEX.matcher((String) url).matches();
+        return isAllowedHost(url, allowedHosts);
+    }
+
+    static String[] parseHosts(String pref) {
+        List<String> hosts = new ArrayList<String>();
+        if (pref != null) {
+            for (String h : pref.split(",")) {
+                String host = h.trim().toLowerCase(java.util.Locale.ROOT);
+                if (!host.isEmpty()) hosts.add(host);
+            }
+        }
+        return hosts.toArray(new String[0]);
+    }
+
+    static boolean isAllowedHost(String url, String[] allowedHosts) {
+        if (url == null) return false;
+        String u = url.trim();
+        int sep = u.indexOf("://");
+        if (sep <= 0 || !u.substring(0, sep).equalsIgnoreCase("https")) return false;
+        int start = sep + 3;
+        int end = u.length();
+        for (int i = start; i < u.length(); i++) {
+            char c = u.charAt(i);
+            if (c == '/' || c == '?' || c == '#' || c == '\\') { end = i; break; }
+        }
+        String authority = u.substring(start, end);
+        int at = authority.lastIndexOf('@');
+        if (at >= 0) authority = authority.substring(at + 1);
+        int colon = authority.indexOf(':');
+        if (colon >= 0) authority = authority.substring(0, colon);
+        String host = authority.toLowerCase(java.util.Locale.ROOT);
+        if (host.isEmpty()) return false;
+        for (String allowed : allowedHosts) {
+            if (host.equals(allowed) || host.endsWith("." + allowed)) return true;
+        }
+        return false;
+    }
+
+
+    private boolean cordovaInjected = false;
+
+    private void scheduleEarlyInjection() {
+        final android.os.Handler handler = new android.os.Handler(android.os.Looper.getMainLooper());
+        final int[] attempts = {0};
+        final Runnable[] poll = new Runnable[1];
+        poll[0] = new Runnable() {
+            @Override
+            public void run() {
+                if (cordovaInjected || attempts[0]++ > 150) {
+                    return;
+                }
+                android.view.View view = webView.getView();
+                if (view instanceof android.webkit.WebView) {
+                    final android.webkit.WebView wv = (android.webkit.WebView) view;
+                    String currentUrl = wv.getUrl();
+                    if (currentUrl == null || !isRemote(currentUrl)) {
+                        return;
+                    }
+                    wv.evaluateJavascript(
+                        "(!!document.head && !window.cordova)",
+                        new android.webkit.ValueCallback<String>() {
+                            @Override
+                            public void onReceiveValue(String value) {
+                                String urlNow = wv.getUrl();
+                                if ("true".equals(value) && !cordovaInjected
+                                        && urlNow != null && isRemote(urlNow)) {
+                                    cordovaInjected = true;
+                                    injectCordova();
+                                }
+                            }
+                        });
+                }
+                handler.postDelayed(poll[0], 200);
+            }
+        };
+        handler.postDelayed(poll[0], 200);
     }
 
     private void injectCordova() {

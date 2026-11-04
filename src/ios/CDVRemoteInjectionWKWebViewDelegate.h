@@ -6,6 +6,7 @@
 @property (readwrite, weak) CDVRemoteInjectionPlugin *plugin;
 - (void) onWebViewDidFinishLoad:(WKWebView *)webView;
 - (void) onWebViewDidStartProvisionalNavigation;
+- (void) onWebViewDidCommitNavigation:(WKWebView *)webView;
 - (void) onWebViewDidFailNavigation:(NSError *)error;
 @end
 

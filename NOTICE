@@ -1,0 +1,14 @@
+cordova-plugin-remote-injection — TTN fork
+Copyright 2015-2020 TruckMovers / Brad Reynolds and contributors (original work)
+Copyright 2026 TTN (modifications)
+
+This product is a modified version of https://github.com/TruckMovers/cordova-plugin-remote-injection
+(via https://github.com/Ezio17/cordova-plugin-remote-injection), licensed under the Apache License 2.0.
+
+Files modified by TTN in 2026:
+  src/android/RemoteInjectionPlugin.java
+  src/ios/CDVRemoteInjection.h
+  src/ios/CDVRemoteInjection.m
+  src/ios/CDVRemoteInjectionWKWebViewDelegate.h
+  src/ios/CDVRemoteInjectionWKWebViewDelegate.m
+  package.json, plugin.xml, README.md

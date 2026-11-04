@@ -60,6 +60,18 @@
         _injectFirstFiles = [[NSArray alloc] init];
     }
     
+    value = [self settingForKey:@"CRIAllowedHosts"];
+    NSMutableArray *hosts = [[NSMutableArray alloc] init];
+    if (value != NULL) {
+        for (NSString *host in [value componentsSeparatedByString:@","]) {
+            NSString *trimmed = [[self trim:host] lowercaseString];
+            if (trimmed.length > 0) {
+                [hosts addObject:trimmed];
+            }
+        }
+    }
+    _allowedHosts = hosts;
+
     value = [self settingForKey:@"CRIPageLoadPromptInterval"];
     if (value != NULL) {
         _promptInterval = [value integerValue];
