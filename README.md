@@ -24,11 +24,12 @@ cordova plugin add cordova-plugin-remote-injection
 ## Configuration
 Configuration is done via preferences in your config.xml.
 
-> **TTN fork (1.0.0).** Compared with upstream 0.5.x this fork (1) injects the bridge **only** into
+> **TTN fork (1.0.1).** Compared with upstream 0.5.x this fork (1) injects the bridge **only** into
 > https pages whose host is listed in `CRIAllowedHosts` (or a subdomain of one), comparing the parsed
 > host and never the whole URL string; (2) injects as soon as `<head>` exists instead of waiting for
 > the full page load, re-checking the host on every attempt; (3) adds no logging of its own. Without
-> `CRIAllowedHosts` nothing is injected anywhere.
+> `CRIAllowedHosts` nothing is injected anywhere. Since 1.0.1 the iOS connection dialogs use
+> `UIAlertController`: `UIAlertView` ends an app that uses scenes (cordova-ios 8).
 
 ### CRIAllowedHosts (required)
 

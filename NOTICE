@@ -11,4 +11,5 @@ Files modified by TTN in 2026:
   src/ios/CDVRemoteInjection.m
   src/ios/CDVRemoteInjectionWKWebViewDelegate.h
   src/ios/CDVRemoteInjectionWKWebViewDelegate.m
+  src/ios/CDVRemoteInjectionWebViewBaseDelegate.m
   package.json, plugin.xml, README.md

@@ -40,9 +40,9 @@
     NSDate *lastRequestTime;
     
     /*
-     Reference to the currently displayed alert view.  Can be NULL.
+     Reference to the currently displayed alert.  Can be NULL.
      */
-    UIAlertView *alertView;
+    UIAlertController *alertController;
     
     /*
      True if the user forced a reload.
@@ -163,25 +163,64 @@
  */
 -(void) displayRetryPromptWithMessage:(NSString*)message withCancelText:(NSString *)cancelText retryable:(BOOL) retry
 {
-    alertView = [[UIAlertView alloc] initWithTitle:@"Connection Error"
-                                           message:message
-                                          delegate:self
-                                 cancelButtonTitle:cancelText
-                                 otherButtonTitles:nil];
+    __weak CDVRemoteInjectionWebViewBaseDelegate *weakSelf = self;
+    UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"Connection Error"
+                                                                   message:message
+                                                            preferredStyle:UIAlertControllerStyleAlert];
+    [alert addAction:[UIAlertAction actionWithTitle:cancelText style:UIAlertActionStyleCancel handler:^(UIAlertAction *action) {
+        [weakSelf alertClosedWithRetry:NO];
+    }]];
     if (retry) {
-        [alertView addButtonWithTitle:@"Retry"];
+        [alert addAction:[UIAlertAction actionWithTitle:@"Retry" style:UIAlertActionStyleDefault handler:^(UIAlertAction *action) {
+            [weakSelf alertClosedWithRetry:YES];
+        }]];
     }
-    [alertView show];
+
+    UIAlertController *previous = alertController;
+    alertController = alert;
+    if (previous.presentingViewController != nil) {
+        [previous.presentingViewController dismissViewControllerAnimated:NO completion:^{
+            [weakSelf presentAlert:alert];
+        }];
+    } else {
+        [self presentAlert:alert];
+    }
+}
+
+- (void) presentAlert:(UIAlertController *)alert
+{
+    if (alert != alertController) {
+        return;
+    }
+
+    UIViewController *presenter = self.plugin.viewController;
+    while (presenter.presentedViewController != nil) {
+        presenter = presenter.presentedViewController;
+    }
+
+    if (presenter.viewIfLoaded.window == nil || presenter.isBeingDismissed) {
+        alertController = nil;
+        [self startRequestTimer];
+        return;
+    }
+
+    __weak CDVRemoteInjectionWebViewBaseDelegate *weakSelf = self;
+    [presenter presentViewController:alert animated:YES completion:^{
+        CDVRemoteInjectionWebViewBaseDelegate *strongSelf = weakSelf;
+        if (strongSelf != nil && strongSelf->alertController != alert) {
+            [alert.presentingViewController dismissViewControllerAnimated:YES completion:nil];
+        }
+    }];
 }
 
 /*
- * Invoked as callback from UIAlertView when prompting the user about connection issues.
+ * Invoked when the user closes the prompt about connection issues.
  */
-- (void) alertView:(UIAlertView *)view didDismissWithButtonIndex:(NSInteger)buttonIndex
+- (void) alertClosedWithRetry:(BOOL)retry
 {
-    alertView = NULL;
+    alertController = nil;
 
-    if(buttonIndex == 1) {
+    if (retry) {
         userRequestedReload = YES; // Allows us to keep track of the fact that an error may be raised
         // by the webView as a result of attempting to load a page before the previous request finished.
 
@@ -189,12 +228,10 @@
         [self retryCurrentRequest];
     }
 
-    if (buttonIndex == 0 || buttonIndex == 1) {
-        // In either the case that the user says to wait or retry we always want to reset the timer so that they're
-        // prompted if the request has not completed.  This provides the user a way to get out of a blank screen
-        // on start up.
-        [self startRequestTimer];
-    }
+    // In either the case that the user says to wait or retry we always want to reset the timer so that they're
+    // prompted if the request has not completed.  This provides the user a way to get out of a blank screen
+    // on start up.
+    [self startRequestTimer];
 }
 
 #pragma mark - Subclass callbacks
@@ -225,14 +262,14 @@
 }
 
 /*
- * Resets the request timer state.  Hides the alert view if it is displayed.
+ * Resets the request timer state.  Hides the alert if it is displayed.
  */
 -(void) cancelRequestTimer
 {
-    if (alertView != NULL && alertView.visible == YES) {
-        // Dismiss the alert view.  The assumption is the page finished loading while the view was displayed.
-        [alertView dismissWithClickedButtonIndex:-1 animated:YES];
-        alertView = NULL;
+    if (alertController != nil) {
+        // Dismiss the alert.  The assumption is the page finished loading while the alert was displayed.
+        [alertController.presentingViewController dismissViewControllerAnimated:YES completion:nil];
+        alertController = nil;
     }
     
     if (lastRequestTime != NULL) {

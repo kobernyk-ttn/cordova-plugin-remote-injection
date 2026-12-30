@@ -1,6 +1,6 @@
 {
   "name": "cordova-plugin-remote-injection",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Injects Cordova into a remote site, restricted to an allow-list of own hosts (TTN fork of TruckMovers/cordova-plugin-remote-injection).",
   "cordova": {
     "id": "cordova-plugin-remote-injection",
